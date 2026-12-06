@@ -1,0 +1,1742 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0a0d18">
+<title>🎁 Симулятор Кейсов</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; -webkit-user-select:none; user-select:none; }
+  html, body { overscroll-behavior:none; }
+  body {
+    font-family:-apple-system,'Segoe UI',system-ui,sans-serif;
+    background:radial-gradient(circle at 50% 0%, #1a1f3a, #0a0d18 70%);
+    color:#fff; min-height:100vh; min-height:100dvh;
+    display:flex; flex-direction:column;
+    padding:0; overflow-x:hidden;
+    padding-top:env(safe-area-inset-top);
+  }
+  .app-header {
+    padding:10px 14px 6px; display:flex; flex-direction:column; gap:8px;
+    position:sticky; top:0; z-index:100;
+    background:linear-gradient(180deg, #0a0d18 70%, rgba(10,13,24,0.9));
+    backdrop-filter:blur(8px);
+    -webkit-backdrop-filter:blur(8px);
+  }
+  h1 {
+    font-size:1.1rem; text-align:center; font-weight:800;
+    background:linear-gradient(90deg,#ffd700,#ff6b6b,#4ecdc4);
+    -webkit-background-clip:text; -webkit-text-fill-color:transparent;
+    background-clip:text;
+  }
+  .topbar { display:flex; gap:8px; align-items:center; justify-content:space-between; }
+  .balance {
+    flex:1; font-size:.95rem; padding:10px 14px; background:rgba(255,215,0,.1);
+    border:1px solid rgba(255,215,0,.3); border-radius:12px; text-align:center;
+  }
+  .balance span { color:#ffd700; font-weight:800; }
+  .level-badge {
+    padding:10px 14px; background:linear-gradient(135deg,#aa50ff,#7d2ae8);
+    border-radius:12px; font-size:.85rem; font-weight:800; white-space:nowrap;
+  }
+  .mute-btn {
+    width:44px; height:44px; min-width:44px; border-radius:12px; border:1px solid #2a2f4a;
+    background:#1a1f3a; color:#fff; font-size:1.2rem; cursor:pointer;
+  }
+  .xp-bar-wrap {
+    height:16px; background:#141829; border-radius:8px; overflow:hidden;
+    position:relative; border:1px solid #2a2f4a;
+  }
+  .xp-bar { height:100%; background:linear-gradient(90deg,#aa50ff,#4ecdc4); transition:width .5s; border-radius:8px; width:0%; }
+  .xp-text { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:.65rem; font-weight:700; }
+
+  /* Контент */
+  .content {
+    flex:1; overflow-y:auto; overflow-x:hidden;
+    -webkit-overflow-scrolling:touch;
+    padding:12px 12px calc(76px + env(safe-area-inset-bottom));
+    width:100%; max-width:900px; margin:0 auto;
+  }
+  .page { display:none; }
+  .page.active { display:block; animation:fadeIn .25s; }
+  @keyframes fadeIn { from{opacity:0; transform:translateY(8px);} to{opacity:1; transform:translateY(0);} }
+
+  .channel-banner {
+    display:flex; align-items:center; gap:10px; justify-content:center;
+    padding:12px 16px; margin-bottom:12px;
+    background:linear-gradient(135deg,rgba(78,205,196,.15),rgba(42,157,143,.05));
+    border:1px solid rgba(78,205,196,.35); border-radius:12px;
+    text-decoration:none; color:#4ecdc4; font-size:.85rem; font-weight:600;
+  }
+
+  /* Кейсы */
+  .cases { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin-bottom:12px; }
+  .case-tab {
+    padding:12px 8px; border-radius:12px;
+    border:2px solid #2a2f4a; background:#141829; cursor:pointer;
+    text-align:center; color:#fff; position:relative; min-height:64px;
+    display:flex; flex-direction:column; justify-content:center; gap:2px;
+  }
+  .case-tab.active { border-color:#ffd700; background:rgba(255,215,0,.08); box-shadow:0 0 16px rgba(255,215,0,.2); }
+  .case-tab.locked { opacity:.45; }
+  .case-tab .case-name { font-weight:700; font-size:.85rem; }
+  .case-tab .case-price { font-size:.75rem; color:#ffd700; }
+  .case-tab .case-lock { position:absolute; top:4px; right:6px; font-size:.7rem; }
+
+  /* Рулетка */
+  .roulette-wrap {
+    width:100%; height:110px;
+    position:relative; overflow:hidden;
+    background:#0f1220; border:2px solid #2a2f4a;
+    border-radius:12px; margin-bottom:12px;
+  }
+  .roulette { display:flex; height:100%; will-change:transform; }
+  .item {
+    flex:0 0 var(--item-w,110px); height:100%;
+    display:flex; flex-direction:column;
+    align-items:center; justify-content:center;
+    border-right:1px solid rgba(255,255,255,.05);
+    gap:2px; padding:4px;
+  }
+  .item .icon { font-size:1.6rem; }
+  .item .name { font-size:.55rem; opacity:.85; text-align:center; line-height:1.1; }
+
+  .rarity-common    { background:linear-gradient(180deg,rgba(176,195,217,.15),rgba(176,195,217,.03)); }
+  .rarity-uncommon  { background:linear-gradient(180deg,rgba(75,255,111,.18),rgba(75,255,111,.03)); }
+  .rarity-rare      { background:linear-gradient(180deg,rgba(80,140,255,.22),rgba(80,140,255,.03)); }
+  .rarity-epic      { background:linear-gradient(180deg,rgba(170,80,255,.25),rgba(170,80,255,.03)); }
+  .rarity-legendary { background:linear-gradient(180deg,rgba(255,180,0,.30),rgba(255,180,0,.04)); }
+  .rarity-mythic    { background:linear-gradient(180deg,rgba(255,59,59,.35),rgba(255,59,59,.05)); }
+  .rarity-common .icon    { filter:drop-shadow(0 0 6px #b0c3d9); }
+  .rarity-uncommon .icon  { filter:drop-shadow(0 0 6px #4bff6f); }
+  .rarity-rare .icon      { filter:drop-shadow(0 0 6px #508cff); }
+  .rarity-epic .icon      { filter:drop-shadow(0 0 8px #aa50ff); }
+  .rarity-legendary .icon { filter:drop-shadow(0 0 10px #ffb400); }
+  .rarity-mythic .icon    { filter:drop-shadow(0 0 12px #ff3b3b); }
+
+  .pointer {
+    position:absolute; left:50%; top:0; bottom:0; width:3px;
+    background:#ff3b3b; transform:translateX(-50%);
+    box-shadow:0 0 12px #ff3b3b; z-index:5;
+  }
+  .pointer::before, .pointer::after {
+    content:''; position:absolute; left:50%; transform:translateX(-50%);
+    border-left:7px solid transparent; border-right:7px solid transparent;
+  }
+  .pointer::before { top:0; border-top:10px solid #ff3b3b; }
+  .pointer::after  { bottom:0; border-bottom:10px solid #ff3b3b; }
+  .fade-left, .fade-right { position:absolute; top:0; bottom:0; width:50px; z-index:4; pointer-events:none; }
+  .fade-left  { left:0; background:linear-gradient(90deg,#0a0d18,transparent); }
+  .fade-right { right:0; background:linear-gradient(270deg,#0a0d18,transparent); }
+
+  /* Кнопки */
+  .controls { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px; }
+  .controls .full { grid-column:1/-1; }
+  button {
+    padding:14px 16px; border:none; border-radius:12px;
+    font-size:.9rem; font-weight:700; cursor:pointer;
+    transition:transform .1s; color:#fff; min-height:48px;
+    font-family:inherit;
+  }
+  button:active:not(:disabled) { transform:scale(0.97); }
+  button:disabled { opacity:.4; cursor:not-allowed; }
+  .btn-open { background:linear-gradient(135deg,#ff6b6b,#ff3b3b); }
+  .btn-open.free { background:linear-gradient(135deg,#4ecdc4,#2a9d8f); }
+  .btn-sell { background:linear-gradient(135deg,#ffb400,#ff8c00); color:#1a1f3a; }
+  .btn-soft { background:#2a2f4a; }
+  .btn-promo { background:linear-gradient(135deg,#aa50ff,#7d2ae8); }
+  .btn-x10 { background:linear-gradient(135deg,#4ecdc4,#2a9d8f); }
+  .btn-upgrade { background:linear-gradient(135deg,#ff3b3b,#aa2ae8); }
+
+  .result {
+    min-height:44px; text-align:center; font-size:.9rem;
+    padding:10px 12px; margin-bottom:10px;
+    background:rgba(255,255,255,.03); border-radius:10px;
+  }
+  .result .win { font-weight:bold; }
+
+  .section {
+    width:100%; margin-top:12px;
+    background:rgba(255,255,255,.03); border:1px solid #222741;
+    border-radius:12px; padding:12px;
+  }
+  .section h2 {
+    font-size:.95rem; margin-bottom:10px;
+    display:flex; justify-content:space-between; align-items:center; font-weight:700;
+  }
+  .section h2 span { font-size:.75rem; opacity:.6; font-weight:400; }
+
+  .inventory, .collection-grid, .shop-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(72px,1fr)); gap:6px; }
+  .inv-item, .shop-item {
+    padding:8px 4px; border-radius:10px; text-align:center;
+    font-size:.55rem; cursor:pointer; border:1px solid rgba(255,255,255,.1);
+    line-height:1.1; position:relative; min-height:70px;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+  }
+  .inv-item:active, .shop-item:active { transform:scale(0.95); }
+  .inv-item .icon, .shop-item .icon { font-size:1.4rem; display:block; margin-bottom:3px; }
+  .inv-item .sell-hint { position:absolute; top:2px; right:4px; font-size:.5rem; color:#ffd700; }
+  .shop-item .buy-price { font-size:.55rem; color:#ffd700; margin-top:2px; font-weight:700; }
+
+  .collection-item {
+    padding:8px 4px; border-radius:10px; text-align:center;
+    font-size:.55rem; border:1px solid rgba(255,255,255,.1);
+    line-height:1.1; position:relative; min-height:70px;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+  }
+  .collection-item.locked { opacity:.25; filter:grayscale(1); }
+  .collection-item .icon { font-size:1.4rem; display:block; margin-bottom:3px; }
+  .collection-item .count { position:absolute; top:2px; right:4px; font-size:.5rem; color:#ffd700; font-weight:700; }
+
+  .promo-wrap, .name-input-wrap { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px; }
+  .promo-wrap input, .name-input-wrap input {
+    flex:1; min-width:120px; padding:14px 16px; border-radius:12px;
+    border:2px solid #2a2f4a; background:#141829; color:#fff;
+    font-size:1rem; outline:none; font-family:inherit;
+    -webkit-user-select:text; user-select:text;
+  }
+  .promo-wrap input { text-transform:uppercase; }
+  .promo-wrap input:focus { border-color:#aa50ff; }
+  .name-input-wrap input:focus { border-color:#ffd700; }
+  .promo-msg { margin-top:8px; font-size:.8rem; min-height:20px; }
+
+  .leaderboard-list { display:flex; flex-direction:column; gap:6px; }
+  .lb-row {
+    display:flex; align-items:center; gap:8px; padding:12px;
+    background:rgba(255,255,255,.03); border-radius:10px;
+    border:1px solid #222741; font-size:.8rem;
+  }
+  .lb-row.me { border-color:#ffd700; background:rgba(255,215,0,.06); }
+  .lb-rank { font-weight:800; min-width:32px; text-align:center; font-size:.9rem; }
+  .lb-name { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .lb-score { font-weight:800; color:#ffd700; font-size:.85rem; }
+  .lb-sub { font-size:.65rem; opacity:.6; margin-top:2px; }
+
+  .daily-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; }
+  .daily-day {
+    padding:10px 4px; border-radius:10px; text-align:center;
+    background:#141829; border:2px solid #2a2f4a;
+    font-size:.6rem; position:relative; min-height:80px;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
+  }
+  .daily-day.claimed { border-color:#4bff6f; background:rgba(75,255,111,.1); }
+  .daily-day.today { border-color:#ffd700; background:rgba(255,215,0,.1); }
+  .daily-day.locked { opacity:.4; }
+  .daily-day .d-label { font-weight:700; font-size:.5rem; opacity:.7; }
+  .daily-day .d-icon { font-size:1.3rem; }
+  .daily-day .d-reward { font-size:.55rem; color:#ffd700; font-weight:600; }
+  .daily-day .d-check { position:absolute; top:3px; right:5px; font-size:.7rem; color:#4bff6f; }
+
+  .wheel-wrap { display:flex; flex-direction:column; align-items:center; gap:12px; padding:8px 0; }
+  .wheel {
+    width:min(280px, 80vw); height:min(280px, 80vw);
+    border-radius:50%; border:6px solid #ffd700; position:relative;
+    box-shadow:0 0 40px rgba(255,215,0,.4);
+    transition:transform 4s cubic-bezier(0.15,0.9,0.15,1);
+    overflow:hidden;
+  }
+  .wheel-seg { position:absolute; inset:0; }
+  .wheel-center {
+    position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+    width:60px; height:60px; border-radius:50%;
+    background:linear-gradient(135deg,#ffd700,#ff8c00);
+    display:flex; align-items:center; justify-content:center;
+    font-size:1.6rem; z-index:10; border:3px solid #fff;
+  }
+  .wheel-pointer {
+    width:0; height:0;
+    border-left:12px solid transparent; border-right:12px solid transparent;
+    border-top:20px solid #ff3b3b; margin-bottom:-10px; z-index:11;
+  }
+  .wheel-legend { display:flex; flex-direction:column; gap:4px; font-size:.72rem; width:100%; max-width:260px; }
+  .wheel-legend div { display:flex; align-items:center; gap:6px; }
+  .wheel-legend .dot { width:12px; height:12px; border-radius:50%; flex-shrink:0; }
+
+  .upgrade-wrap { display:flex; flex-direction:column; gap:12px; align-items:center; }
+  .upgrade-slots { display:flex; align-items:center; gap:10px; flex-wrap:wrap; justify-content:center; }
+  .upgrade-slot {
+    width:90px; height:90px; border-radius:10px; border:2px dashed #2a2f4a;
+    display:flex; align-items:center; justify-content:center; flex-direction:column;
+    font-size:.6rem; text-align:center; padding:4px; cursor:pointer; line-height:1.1;
+  }
+  .upgrade-slot.filled { border-style:solid; }
+  .upgrade-arrow { font-size:1.6rem; opacity:.7; }
+  .upgrade-chance {
+    padding:10px 20px; border-radius:20px; background:#141829;
+    border:1px solid #2a2f4a; font-size:.85rem; font-weight:700;
+  }
+  .upgrade-chance .pct { color:#4bff6f; font-size:1.1rem; }
+
+  .profile-card {
+    display:flex; align-items:center; gap:14px; padding:14px;
+    background:linear-gradient(135deg,rgba(170,80,255,.1),rgba(78,205,196,.05));
+    border:1px solid #2a2f4a; border-radius:12px; margin-bottom:12px;
+  }
+  .avatar-big {
+    width:64px; height:64px; border-radius:50%;
+    display:flex; align-items:center; justify-content:center;
+    font-size:2rem; background:#141829; border:3px solid #ffd700;
+  }
+  .profile-info .pname { font-size:1.1rem; font-weight:700; }
+  .profile-info .ptitle { font-size:.8rem; opacity:.7; margin-top:2px; }
+  .cosmetic-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(60px,1fr)); gap:8px; }
+  .cosmetic-item {
+    aspect-ratio:1; border-radius:10px; border:2px solid #2a2f4a;
+    background:#141829; display:flex; align-items:center; justify-content:center;
+    font-size:1.6rem; cursor:pointer; min-height:60px;
+  }
+  .cosmetic-item.active { border-color:#ffd700; background:rgba(255,215,0,.1); }
+  .cosmetic-item.locked { opacity:.3; cursor:not-allowed; }
+  .title-item { font-size:.7rem; padding:6px 10px; min-height:44px; aspect-ratio:auto; }
+
+  .quest-list { display:flex; flex-direction:column; gap:8px; }
+  .quest { padding:12px; border-radius:10px; background:rgba(255,255,255,.03); border:1px solid #222741; }
+  .quest.done { border-color:#4bff6f; background:rgba(75,255,111,.08); }
+  .quest .q-name { font-weight:700; font-size:.85rem; }
+  .quest .q-progress { margin-top:8px; height:8px; background:#141829; border-radius:4px; overflow:hidden; }
+  .quest .q-progress-bar { height:100%; background:linear-gradient(90deg,#4ecdc4,#4bff6f); transition:width .3s; }
+  .quest .q-meta { display:flex; justify-content:space-between; margin-top:6px; font-size:.7rem; opacity:.75; }
+  .quest .q-reward { color:#ffd700; font-weight:700; }
+
+  .shop-filters { display:flex; gap:6px; margin-bottom:10px; flex-wrap:wrap; }
+  .filter-btn {
+    padding:8px 14px; border-radius:20px; border:1px solid #2a2f4a;
+    background:#141829; color:#fff; font-size:.75rem; cursor:pointer;
+    min-height:36px; font-family:inherit;
+  }
+  .filter-btn.active { border-color:#ffd700; background:rgba(255,215,0,.1); }
+
+  .fast-results {
+    display:grid; grid-template-columns:repeat(5,1fr); gap:6px;
+    margin-top:10px;
+  }
+  .fast-result-item {
+    padding:6px 2px; border-radius:8px; text-align:center;
+    font-size:.5rem; line-height:1.1; border:1px solid rgba(255,255,255,.1);
+  }
+  .fast-result-item .icon { font-size:1.2rem; display:block; }
+
+  /* Нижняя навигация */
+  .bottom-nav {
+    position:fixed; bottom:0; left:0; right:0;
+    background:rgba(10,13,24,0.95);
+    backdrop-filter:blur(12px);
+    -webkit-backdrop-filter:blur(12px);
+    border-top:1px solid #2a2f4a;
+    display:flex; justify-content:space-around;
+    padding:6px 0 calc(6px + env(safe-area-inset-bottom));
+    z-index:200;
+  }
+  .nav-btn {
+    flex:1; display:flex; flex-direction:column; align-items:center; gap:2px;
+    padding:6px 2px; background:none; border:none; color:#666;
+    font-size:.6rem; font-weight:600; cursor:pointer; min-height:52px;
+    transition:color .2s; font-family:inherit;
+  }
+  .nav-btn .nav-icon { font-size:1.3rem; }
+  .nav-btn.active { color:#ffd700; }
+  .nav-btn:active { transform:scale(0.95); }
+
+  /* Модалка */
+  .modal-overlay {
+    position:fixed; inset:0; background:rgba(0,0,0,.7);
+    display:none; align-items:center; justify-content:center;
+    z-index:300; padding:20px;
+    backdrop-filter:blur(4px);
+  }
+  .modal-overlay.show { display:flex; }
+  .modal {
+    background:#1a1f3a; border:1px solid #2a2f4a; border-radius:16px;
+    padding:20px; max-width:340px; width:100%;
+    animation:popIn .25s cubic-bezier(0.34,1.56,0.64,1);
+  }
+  @keyframes popIn { from{transform:scale(0.85); opacity:0;} to{transform:scale(1); opacity:1;} }
+  .modal-title { font-size:1.1rem; font-weight:700; margin-bottom:8px; text-align:center; }
+  .modal-body { font-size:.9rem; opacity:.85; margin-bottom:16px; text-align:center; line-height:1.4; }
+  .modal-buttons { display:flex; gap:8px; }
+  .modal-buttons button { flex:1; }
+  .modal-cancel { background:#2a2f4a; }
+  .modal-confirm { background:linear-gradient(135deg,#4ecdc4,#2a9d8f); }
+
+  /* Тост */
+  #confetti { position:fixed; inset:0; pointer-events:none; z-index:999; }
+  .toast {
+    position:fixed; top:calc(12px + env(safe-area-inset-top)); left:50%;
+    transform:translateX(-50%) translateY(-120px);
+    background:linear-gradient(135deg,#4bff6f,#2a9d8f); color:#0a0d18;
+    padding:12px 20px; border-radius:30px; font-weight:700; font-size:.85rem;
+    z-index:1000; transition:transform .4s cubic-bezier(0.34,1.56,0.64,1);
+    pointer-events:none; max-width:90vw; text-align:center;
+    box-shadow:0 8px 30px rgba(75,255,111,.5);
+  }
+  .toast.show { transform:translateX(-50%) translateY(0); }
+
+  /* Планшет и десктоп */
+  @media (min-width:768px) {
+    .cases { grid-template-columns:repeat(3,1fr); }
+    .controls { grid-template-columns:repeat(4,1fr); }
+    .controls .full { grid-column:auto; }
+    .roulette-wrap { height:140px; }
+    .item { flex:0 0 var(--item-w,140px); }
+    .item .icon { font-size:2rem; }
+    .item .name { font-size:.7rem; }
+    .daily-grid { grid-template-columns:repeat(7,1fr); }
+    .fast-results { grid-template-columns:repeat(10,1fr); }
+    .bottom-nav { max-width:900px; margin:0 auto; left:50%; transform:translateX(-50%); border-radius:16px 16px 0 0; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="confetti"></canvas>
+<div class="toast" id="toast"></div>
+
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <div class="modal-title" id="modalTitle">Подтверждение</div>
+    <div class="modal-body" id="modalBody">Вы уверены?</div>
+    <div class="modal-buttons">
+      <button class="modal-cancel" id="modalCancel">Отмена</button>
+      <button class="modal-confirm" id="modalConfirm">ОК</button>
+    </div>
+  </div>
+</div>
+
+<header class="app-header">
+  <h1>🎁 Симулятор Кейсов</h1>
+  <div class="topbar">
+    <div class="balance">Баланс: <span id="balance">1000</span> ₡</div>
+    <div class="level-badge" id="levelBadge">Ур. 1</div>
+    <button class="mute-btn" id="muteBtn">🔊</button>
+  </div>
+  <div class="xp-bar-wrap">
+    <div class="xp-bar" id="xpBar"></div>
+    <div class="xp-text" id="xpText">0 / 100 XP</div>
+  </div>
+</header>
+
+<main class="content" id="content">
+
+  <!-- ИГРА -->
+  <div class="page active" id="page-game">
+    <a class="channel-banner" href="https://t.me/kasesim" target="_blank" rel="noopener">📣 @kasesim</a>
+    <div class="cases" id="cases"></div>
+    <div class="roulette-wrap">
+      <div class="fade-left"></div><div class="fade-right"></div>
+      <div class="pointer"></div>
+      <div class="roulette" id="roulette"></div>
+    </div>
+    <div class="controls">
+      <button class="btn-open full" id="openBtn">Открыть</button>
+      <button class="btn-x10" id="openX10Btn">⚡ ×10</button>
+      <button class="btn-open free" id="freeBtn">🎉 Бесплатно</button>
+      <button class="btn-sell" id="sellBtn" disabled>Продать всё</button>
+      <button class="btn-soft" id="resetBtn">Сброс</button>
+    </div>
+    <div class="result" id="result">Выбери кейс и жми «Открыть»</div>
+    <div id="fastResults" class="fast-results"></div>
+    <div class="section">
+      <h2>🎒 Инвентарь <span id="invCount"></span></h2>
+      <div class="inventory" id="inventory"></div>
+    </div>
+  </div>
+
+  <!-- АПГРЕЙД -->
+  <div class="page" id="page-upgrade">
+    <div class="section" style="margin-top:0">
+      <h2>🎰 Апгрейд <span>рискни</span></h2>
+      <div class="upgrade-wrap">
+        <div class="upgrade-slots">
+          <div class="upgrade-slot" id="upgradeSource">Кликни — выбрать</div>
+          <div class="upgrade-arrow">➡</div>
+          <div class="upgrade-slot" id="upgradeTarget">Результат</div>
+        </div>
+        <div class="upgrade-chance">Шанс: <span class="pct" id="upgradePct">—</span></div>
+        <button class="btn-upgrade full" id="upgradeBtn" disabled style="width:100%;padding:16px">🎲 Апгрейд!</button>
+        <div id="upgradeMsg" style="font-size:.85rem;opacity:.8;text-align:center;min-height:20px"></div>
+      </div>
+      <div style="margin-top:12px;font-size:.72rem;opacity:.6;text-align:center;line-height:1.5">Неудача = предмет сгорает 🔥</div>
+    </div>
+  </div>
+
+  <!-- КОЛЕСО -->
+  <div class="page" id="page-wheel">
+    <div class="section" style="margin-top:0">
+      <h2>🎡 Колесо удачи <span>1 в день</span></h2>
+      <div class="wheel-wrap">
+        <div class="wheel-pointer"></div>
+        <div class="wheel" id="wheel"><div class="wheel-center">🎁</div></div>
+        <button class="btn-sell" id="spinWheelBtn" style="padding:14px 40px;width:100%">Крутить!</button>
+        <div id="wheelMsg" style="font-size:.85rem;text-align:center;min-height:20px"></div>
+        <div class="wheel-legend" id="wheelLegend"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- КВЕСТЫ -->
+  <div class="page" id="page-quests">
+    <div class="section" style="margin-top:0">
+      <h2>📜 Квесты <span id="questCount"></span></h2>
+      <div class="quest-list" id="questList"></div>
+    </div>
+  </div>
+
+  <!-- МАГАЗИН -->
+  <div class="page" id="page-shop">
+    <div class="section" style="margin-top:0">
+      <h2>🏪 Магазин</h2>
+      <div class="shop-filters" id="shopFilters"></div>
+      <div class="shop-grid" id="shopGrid"></div>
+    </div>
+  </div>
+
+  <!-- ПРОФИЛЬ -->
+  <div class="page" id="page-profile">
+    <div class="section" style="margin-top:0">
+      <h2>👤 Профиль</h2>
+      <div class="profile-card">
+        <div class="avatar-big" id="profileAvatar">😎</div>
+        <div class="profile-info">
+          <div class="pname" id="profileName">Игрок</div>
+          <div class="ptitle" id="profileTitle">Без титула</div>
+        </div>
+      </div>
+      <div class="name-input-wrap">
+        <input id="playerNameInput" placeholder="Твоё имя" maxlength="16" autocomplete="off">
+        <button class="btn-soft" id="saveNameBtn">Сохранить</button>
+      </div>
+      <h3 style="font-size:.85rem;margin:12px 0 8px">Аватар</h3>
+      <div class="cosmetic-grid" id="avatarGrid"></div>
+      <h3 style="font-size:.85rem;margin:12px 0 8px">Титул</h3>
+      <div class="cosmetic-grid" id="titleGrid"></div>
+    </div>
+  </div>
+
+  <!-- ЕЖЕДНЕВКИ -->
+  <div class="page" id="page-daily">
+    <div class="section" style="margin-top:0">
+      <h2>🎁 Ежедневки <span id="dailyStatus"></span></h2>
+      <div class="daily-grid" id="dailyGrid"></div>
+      <button class="btn-sell" id="claimDailyBtn" style="width:100%;margin-top:10px" disabled>Забрать</button>
+    </div>
+  </div>
+
+  <!-- ПРОМО -->
+  <div class="page" id="page-promo">
+    <div class="section" style="margin-top:0">
+      <h2>🔑 Промокод</h2>
+      <div class="promo-wrap">
+        <input id="promoInput" placeholder="ВВЕДИ КОД" maxlength="20" autocomplete="off">
+        <button class="btn-promo" id="promoBtn">Активировать</button>
+      </div>
+      <div class="promo-msg" id="promoMsg"></div>
+      <div style="margin-top:12px;font-size:.75rem;opacity:.6;line-height:1.5">
+        💡 Коды в канале <a href="https://t.me/kasesim" target="_blank" style="color:#4ecdc4">@kasesim</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- ЛИДЕРЫ -->
+  <div class="page" id="page-leaders">
+    <div class="section" style="margin-top:0">
+      <h2>🏆 Лидеры <span>по балансу</span></h2>
+      <div class="leaderboard-list" id="leaderboardList"></div>
+    </div>
+  </div>
+
+  <!-- КОЛЛЕКЦИЯ -->
+  <div class="page" id="page-collection">
+    <div class="section" style="margin-top:0">
+      <h2>📖 Коллекция <span id="colCount"></span></h2>
+      <div class="collection-grid" id="collection"></div>
+    </div>
+  </div>
+
+  <!-- КРАФТ -->
+  <div class="page" id="page-craft">
+    <div class="section" style="margin-top:0">
+      <h2>🔧 Крафт <span>3 → 1 выше</span></h2>
+      <div class="craft-info" style="font-size:.78rem;opacity:.75;margin-bottom:10px">Кликни по слоту, чтобы выбрать предмет.</div>
+      <div class="craft-grid" id="craftGrid" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"></div>
+      <button class="btn-sell" id="craftBtn" style="margin-top:10px;width:100%" disabled>Скрафтить</button>
+    </div>
+  </div>
+
+  <!-- АЧИВКИ -->
+  <div class="page" id="page-achievements">
+    <div class="section" style="margin-top:0">
+      <h2>🏅 Ачивки <span id="achCount"></span></h2>
+      <div class="achievements" id="achievements" style="display:flex;flex-direction:column;gap:8px"></div>
+    </div>
+  </div>
+
+</main>
+
+<!-- НИЖНЯЯ НАВИГАЦИЯ -->
+<nav class="bottom-nav">
+  <button class="nav-btn active" data-tab="game"><span class="nav-icon">🎮</span>Игра</button>
+  <button class="nav-btn" data-tab="upgrade"><span class="nav-icon">🎰</span>Апгрейд</button>
+  <button class="nav-btn" data-tab="wheel"><span class="nav-icon">🎡</span>Колесо</button>
+  <button class="nav-btn" data-tab="quests"><span class="nav-icon">📜</span>Квесты</button>
+  <button class="nav-btn" data-tab="more"><span class="nav-icon">☰</span>Ещё</button>
+</nav>
+
+<!-- МЕНЮ "ЕЩЁ" -->
+<div class="page" id="page-more" style="display:none;padding-top:8px">
+  <div class="section" style="margin-top:0">
+    <h2>☰ Все разделы</h2>
+    <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px">
+      <button class="btn-soft" style="padding:16px" onclick="switchTab('shop')">🏪 Магазин</button>
+      <button class="btn-soft" style="padding:16px" onclick="switchTab('profile')">👤 Профиль</button>
+      <button class="btn-soft" style="padding:16px" onclick="switchTab('daily')">🎁 Ежедневки</button>
+      <button class="btn-soft" style="padding:16px" onclick="switchTab('promo')">🔑 Промо</button>
+      <button class="btn-soft" style="padding:16px" onclick="switchTab('leaders')">🏆 Лидеры</button>
+      <button class="btn-soft" style="padding:16px" onclick="switchTab('collection')">📖 Коллекция</button>
+      <button class="btn-soft" style="padding:16px" onclick="switchTab('craft')">🔧 Крафт</button>
+      <button class="btn-soft" style="padding:16px" onclick="switchTab('achievements')">🏅 Ачивки</button>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+
+// ==================== КОНСТАНТЫ ====================
+const SAVE_KEY = 'case_sim_v6';
+const SPIN_ITEMS = 60;
+const ITEM_WIDTH = () => window.innerWidth < 600 ? 110 : 140;
+const XP_BASE = 100;
+
+const ALL_ITEMS = {
+  knife:{name:'Ржавый нож',icon:'🔪',rarity:'common',price:20},
+  pistol:{name:'Старый пистолет',icon:'🔫',rarity:'common',price:30},
+  scroll:{name:'Свиток',icon:'📜',rarity:'common',price:15},
+  helmet:{name:'Зелёный шлем',icon:'🪖',rarity:'uncommon',price:60},
+  shield:{name:'Щит',icon:'🛡️',rarity:'uncommon',price:80},
+  sword:{name:'Синий клинок',icon:'⚔️',rarity:'rare',price:150},
+  fire:{name:'Меч огня',icon:'🔥',rarity:'rare',price:180},
+  orb:{name:'Магический шар',icon:'🔮',rarity:'epic',price:400},
+  crystal:{name:'Кристалл',icon:'💎',rarity:'epic',price:500},
+  star:{name:'Звезда',icon:'⭐',rarity:'epic',price:450},
+  crown:{name:'Корона',icon:'👑',rarity:'legendary',price:1000},
+  ring:{name:'Кольцо власти',icon:'💍',rarity:'legendary',price:1200},
+  dragon:{name:'Дракон',icon:'🐉',rarity:'legendary',price:1500},
+  phoenix:{name:'Феникс',icon:'🦅',rarity:'mythic',price:3000},
+  crystalball:{name:'Шар судьбы',icon:'🌌',rarity:'mythic',price:2500},
+  trident:{name:'Трезубец',icon:'🔱',rarity:'mythic',price:3500},
+};
+
+const CASES = [
+  {id:'starter',name:'Стартовый',price:100,icon:'📦',minLevel:1,pool:{knife:35,pistol:30,scroll:15,helmet:12,sword:6,orb:1.5,crown:0.5}},
+  {id:'premium',name:'Премиум',price:300,icon:'🎁',minLevel:1,pool:{pistol:20,helmet:20,shield:15,sword:18,fire:12,orb:8,crystal:5,crown:2}},
+  {id:'legend',name:'Легендарный',price:1000,icon:'👑',minLevel:3,pool:{helmet:10,shield:10,sword:15,fire:15,orb:15,crystal:15,crown:12,ring:8}},
+  {id:'mythic',name:'Мифический',price:2500,icon:'🔥',minLevel:5,pool:{sword:10,fire:10,orb:15,crystal:15,star:15,crown:15,ring:12,dragon:8}},
+  {id:'dragon',name:'Драконий',price:5000,icon:'🐉',minLevel:8,pool:{orb:10,crystal:12,star:12,crown:15,ring:15,dragon:18,phoenix:10,trident:8}},
+  {id:'cosmic',name:'Космический',price:10000,icon:'🌌',minLevel:12,pool:{star:8,crown:12,ring:12,dragon:18,phoenix:20,crystalball:20,trident:10}},
+];
+
+const RARITY_LABEL = {common:'Обычный',uncommon:'Необычный',rare:'Редкий',epic:'Эпический',legendary:'Легендарный',mythic:'Мифический'};
+const RARITY_ORDER = ['common','uncommon','rare','epic','legendary','mythic'];
+const UPGRADE_CHANCE = {common:65,uncommon:50,rare:35,epic:22,legendary:12};
+
+const ACHIEVEMENTS = [
+  {id:'first',icon:'🎯',name:'Первый шаг',desc:'Открой первый кейс',check:s=>s.totalOpened>=1},
+  {id:'ten',icon:'🔟',name:'Разогрев',desc:'Открой 10 кейсов',check:s=>s.totalOpened>=10},
+  {id:'fifty',icon:'💪',name:'В ударе',desc:'Открой 50 кейсов',check:s=>s.totalOpened>=50},
+  {id:'rare1',icon:'💙',name:'Редкая находка',desc:'Первый редкий',check:s=>s.rarityFound.rare>=1},
+  {id:'epic1',icon:'💜',name:'Эпично!',desc:'Первый эпический',check:s=>s.rarityFound.epic>=1},
+  {id:'leg1',icon:'💛',name:'Легенда',desc:'Первый легендарный',check:s=>s.rarityFound.legendary>=1},
+  {id:'myth1',icon:'❤️‍🔥',name:'Миф',desc:'Первый мифический',check:s=>s.rarityFound.mythic>=1},
+  {id:'leg5',icon:'🌟',name:'Коллекционер',desc:'5 легендарных',check:s=>s.rarityFound.legendary>=5},
+  {id:'rich',icon:'💰',name:'Богач',desc:'10000 ₡',check:s=>s.balance>=10000},
+  {id:'craft',icon:'🔧',name:'Мастер крафта',desc:'Скрафти предмет',check:s=>s.crafted>=1},
+  {id:'lvl5',icon:'⚡',name:'Прокачка',desc:'5 уровень',check:s=>s.level>=5},
+  {id:'upgr',icon:'🎰',name:'Рисковый',desc:'Успешный апгрейд',check:s=>s.upgradesSuccess>=1},
+  {id:'full',icon:'🏆',name:'Полная коллекция',desc:'Все предметы',check:s=>Object.keys(ALL_ITEMS).every(k=>(s.collection[k]||0)>0)},
+];
+
+const PROMO_CODES = {
+  KASESIM:{type:'balance',value:500},
+  START500:{type:'balance',value:500},
+  VIP1000:{type:'balance',value:1000},
+  BOOST2000:{type:'balance',value:2000},
+  DRAGON:{type:'item',value:'dragon'},
+  PHOENIX:{type:'item',value:'phoenix'},
+};
+
+const DAILY_REWARDS = [
+  {icon:'💰',label:'100₡',type:'balance',value:100},
+  {icon:'💰',label:'200₡',type:'balance',value:200},
+  {icon:'🎁',label:'Кейс',type:'case',value:'premium'},
+  {icon:'💰',label:'500₡',type:'balance',value:500},
+  {icon:'💎',label:'Кристалл',type:'item',value:'crystal'},
+  {icon:'💰',label:'1000₡',type:'balance',value:1000},
+  {icon:'👑',label:'Корона',type:'item',value:'crown'},
+];
+
+const WHEEL_SEGMENTS = [
+  {label:'+100 ₡',type:'balance',value:100,color:'#ff6b6b'},
+  {label:'+500 ₡',type:'balance',value:500,color:'#ffd700'},
+  {label:'×2',type:'multiplier',value:2,color:'#4ecdc4'},
+  {label:'+200 ₡',type:'balance',value:200,color:'#aa50ff'},
+  {label:'Кейс',type:'case',value:'starter',color:'#4bff6f'},
+  {label:'+1000 ₡',type:'balance',value:1000,color:'#ff8c00'},
+  {label:'Скидка 50%',type:'discount',value:50,color:'#508cff'},
+  {label:'+50 ₡',type:'balance',value:50,color:'#b0c3d9'},
+];
+
+const QUEST_TEMPLATES = [
+  {id:'open5',type:'open',target:5,name:'Открой 5 кейсов',reward:300},
+  {id:'open10',type:'open',target:10,name:'Открой 10 кейсов',reward:600},
+  {id:'sell3',type:'sell',target:3,name:'Продай 3 предмета',reward:250},
+  {id:'craft1',type:'craft',target:1,name:'Скрафти 1 предмет',reward:400},
+  {id:'upgrade1',type:'upgrade',target:1,name:'Успешно апгрейдь',reward:500},
+  {id:'rare1',type:'rare',target:1,name:'Найди редкий',reward:350},
+  {id:'epic1',type:'epic',target:1,name:'Найди эпический',reward:700},
+  {id:'earn1000',type:'earn',target:1000,name:'Заработай 1000 ₡',reward:400},
+];
+
+const AVATARS = [
+  {id:'default',icon:'😎',unlock:null},
+  {id:'cool',icon:'🤠',unlock:'ach:first'},
+  {id:'king',icon:'👑',unlock:'level:5'},
+  {id:'dragon',icon:'🐉',unlock:'ach:leg1'},
+  {id:'mythic',icon:'🔥',unlock:'ach:myth1'},
+  {id:'star',icon:'⭐',unlock:'ach:ten'},
+  {id:'ninja',icon:'🥷',unlock:'ach:fifty'},
+];
+const TITLES = [
+  {id:'none',name:'Без титула',unlock:null},
+  {id:'novice',name:'Новичок',unlock:null},
+  {id:'lucky',name:'Счастливчик',unlock:'ach:rare1'},
+  {id:'collector',name:'Коллекционер',unlock:'ach:leg1'},
+  {id:'mythhunt',name:'Охотник',unlock:'ach:myth1'},
+  {id:'master',name:'Мастер',unlock:'ach:fifty'},
+  {id:'legend',name:'Легенда',unlock:'level:10'},
+];
+
+// ==================== СОСТОЯНИЕ ====================
+function makeDefaultState() {
+  return {
+    balance:1000, freeUsed:false, inventory:[], collection:{},
+    totalOpened:0,
+    rarityFound:{common:0,uncommon:0,rare:0,epic:0,legendary:0,mythic:0},
+    crafted:0, upgradesSuccess:0, muted:false, currentCase:'starter',
+    achievementsDone:[], playerName:'Игрок', usedPromos:[],
+    daily:{lastClaim:null,streak:0,claimedDay:0},
+    level:1, xp:0,
+    upgradeMultiplier:1, discount:0, discountExpires:0,
+    avatar:'default', title:'none',
+    wheelLastSpin:null,
+    quests:{date:null,list:[],progress:{},claimed:[]},
+    leaderboard:[],
+    sellCount:0, earnedTotal:0,
+  };
+}
+
+let S = makeDefaultState();
+let spinning = false;
+let craftSlots = [null,null,null];
+let upgradeSrcIdx = null;
+let shopFilter = 'all';
+let currentTab = 'game';
+
+// ==================== STORAGE ====================
+function save() {
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch(e){}
+}
+function load() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw);
+    const def = makeDefaultState();
+    for (const k in def) {
+      if (k in parsed) {
+        if (typeof def[k]==='object' && def[k]!==null && !Array.isArray(def[k])) {
+          S[k] = Object.assign({}, def[k], parsed[k]);
+        } else {
+          S[k] = parsed[k];
+        }
+      }
+    }
+  } catch(e){ console.warn('load error', e); }
+}
+
+// ==================== ХЕЛПЕРЫ ====================
+const $ = id => document.getElementById(id);
+const todayStr = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+};
+const yesterdayStr = () => {
+  const d = new Date(); d.setDate(d.getDate()-1);
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+};
+function pickWeighted(pool) {
+  const entries = Object.entries(pool);
+  let total = 0;
+  for (const [,w] of entries) total += w;
+  let r = Math.random()*total;
+  for (const [key,w] of entries) { r -= w; if (r <= 0) return key; }
+  return entries[0][0];
+}
+function xpForLevel(lvl) { return XP_BASE + (lvl-1)*50; }
+function isUnlocked(cond) {
+  if (!cond) return true;
+  if (cond.startsWith('ach:')) return S.achievementsDone.includes(cond.slice(4));
+  if (cond.startsWith('level:')) return S.level >= parseInt(cond.slice(6));
+  return false;
+}
+function vibrate(pattern) {
+  try { if (navigator.vibrate) navigator.vibrate(pattern); } catch(e){}
+}
+
+// ==================== ЗВУК ====================
+let audioCtx = null;
+function beep(freq, dur, vol=0.15, type='sine') {
+  if (S.muted) return;
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type; osc.frequency.value = freq;
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime+dur);
+    osc.start(); osc.stop(audioCtx.currentTime+dur);
+  } catch(e){}
+}
+const sTick = () => beep(800+Math.random()*400, 0.04, 0.05, 'square');
+const sOpen = () => beep(400, 0.1, 0.1, 'sawtooth');
+function sWin(r) {
+  const n = {common:[523],uncommon:[523,659],rare:[523,659,784],epic:[523,659,784,1047],legendary:[523,659,784,1047,1319],mythic:[523,659,784,1047,1319,1568]};
+  (n[r]||[523]).forEach((f,i)=>setTimeout(()=>beep(f,0.25,0.18),i*90));
+}
+const sSell = () => { beep(660,0.08,0.12,'triangle'); setTimeout(()=>beep(880,0.1,0.12,'triangle'),70); };
+const sPromo = () => { beep(660,0.08,0.12); setTimeout(()=>beep(880,0.08,0.12),80); setTimeout(()=>beep(1100,0.2,0.15),160); };
+const sLose = () => { beep(300,0.15,0.12,'sawtooth'); setTimeout(()=>beep(200,0.25,0.12,'sawtooth'),120); };
+
+// ==================== ТОСТ ====================
+let toastTimer;
+function toast(msg) {
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>t.classList.remove('show'), 2500);
+}
+
+// ==================== МОДАЛКА ====================
+let modalResolve = null;
+function showModal(title, body, confirmText='ОК', cancelText='Отмена') {
+  return new Promise(resolve => {
+    $('modalTitle').textContent = title;
+    $('modalBody').textContent = body;
+    $('modalConfirm').textContent = confirmText;
+    $('modalCancel').textContent = cancelText;
+    $('modal').classList.add('show');
+    modalResolve = resolve;
+  });
+}
+$('modalConfirm').addEventListener('click', () => {
+  $('modal').classList.remove('show');
+  if (modalResolve) { modalResolve(true); modalResolve = null; }
+});
+$('modalCancel').addEventListener('click', () => {
+  $('modal').classList.remove('show');
+  if (modalResolve) { modalResolve(false); modalResolve = null; }
+});
+$('modal').addEventListener('click', e => {
+  if (e.target === $('modal')) {
+    $('modal').classList.remove('show');
+    if (modalResolve) { modalResolve(false); modalResolve = null; }
+  }
+});
+
+// ==================== КОНФЕТТИ ====================
+const cCanvas = $('confetti');
+const cCtx = cCanvas.getContext('2d');
+let cParts = [];
+let cRAF = null;
+function resizeC() {
+  const dpr = window.devicePixelRatio || 1;
+  cCanvas.width = window.innerWidth * dpr;
+  cCanvas.height = window.innerHeight * dpr;
+  cCanvas.style.width = window.innerWidth + 'px';
+  cCanvas.style.height = window.innerHeight + 'px';
+  cCtx.scale(dpr, dpr);
+}
+resizeC(); window.addEventListener('resize', resizeC);
+function confetti(count, colors) {
+  const cx = window.innerWidth/2, cy = window.innerHeight/2;
+  for (let i=0;i<count;i++) {
+    const a = Math.random()*Math.PI*2, sp = 4+Math.random()*12;
+    cParts.push({x:cx,y:cy,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-4,size:4+Math.random()*6,color:colors[Math.floor(Math.random()*colors.length)],rot:Math.random()*Math.PI,vrot:(Math.random()-0.5)*0.3,life:1});
+  }
+  if (!cRAF) cLoop();
+}
+function cLoop() {
+  cCtx.clearRect(0,0,window.innerWidth,window.innerHeight);
+  cParts = cParts.filter(p=>p.life>0);
+  for (const p of cParts) {
+    p.x+=p.vx; p.y+=p.vy; p.vy+=0.35; p.vx*=0.99; p.rot+=p.vrot; p.life-=0.012;
+    cCtx.save();
+    cCtx.globalAlpha = Math.max(0,p.life);
+    cCtx.translate(p.x,p.y); cCtx.rotate(p.rot);
+    cCtx.fillStyle = p.color;
+    cCtx.fillRect(-p.size/2,-p.size/2,p.size,p.size);
+    cCtx.restore();
+  }
+  if (cParts.length) cRAF = requestAnimationFrame(cLoop);
+  else { cRAF = null; cCtx.clearRect(0,0,window.innerWidth,window.innerHeight); }
+}
+
+// ==================== XP ====================
+function addXP(amount) {
+  S.xp += amount;
+  let leveled = false;
+  while (S.xp >= xpForLevel(S.level)) {
+    S.xp -= xpForLevel(S.level);
+    S.level++;
+    leveled = true;
+  }
+  if (leveled) {
+    toast(`⚡ Уровень ${S.level}!`);
+    sWin('legendary');
+    confetti(100, ['#aa50ff','#ffd700','#fff']);
+    vibrate([50, 30, 50]);
+  }
+  renderXP();
+  save();
+}
+function renderXP() {
+  const need = xpForLevel(S.level);
+  $('xpBar').style.width = Math.min(100, (S.xp/need)*100) + '%';
+  $('xpText').textContent = `${S.xp} / ${need} XP`;
+  $('levelBadge').textContent = `Ур. ${S.level}`;
+}
+
+// ==================== КВЕСТЫ ====================
+function ensureQuests() {
+  const today = todayStr();
+  if (S.quests.date !== today) {
+    const shuffled = [...QUEST_TEMPLATES].sort(()=>Math.random()-0.5).slice(0,3);
+    S.quests = {date:today, list:shuffled.map(q=>q.id), progress:{}, claimed:[]};
+    shuffled.forEach(q => S.quests.progress[q.id]=0);
+    save();
+  }
+  return S.quests;
+}
+function questProgress(type, amount) {
+  const q = ensureQuests();
+  for (const id of q.list) {
+    if (q.claimed.includes(id)) continue;
+    const tpl = QUEST_TEMPLATES.find(t=>t.id===id);
+    if (!tpl || tpl.type !== type) continue;
+    q.progress[id] = Math.min(tpl.target, (q.progress[id]||0) + amount);
+  }
+  save();
+}
+
+// ==================== РЕНДЕРЫ ====================
+function renderCases() {
+  const el = $('cases');
+  el.innerHTML = '';
+  for (const c of CASES) {
+    const locked = S.level < c.minLevel;
+    const price = Math.round(c.price * (1 - S.discount/100));
+    const div = document.createElement('div');
+    div.className = 'case-tab' + (S.currentCase===c.id?' active':'') + (locked?' locked':'');
+    div.innerHTML = `${locked?`<div class="case-lock">🔒${c.minLevel}</div>`:''}<div class="case-name">${c.icon} ${c.name}</div><div class="case-price">${price} ₡</div>`;
+    div.addEventListener('click', () => {
+      if (spinning) return;
+      if (locked) { toast(`Нужен ${c.minLevel} ур.`); return; }
+      S.currentCase = c.id;
+      renderCases(); updateButtons(); save();
+      fillRoulettePreview();
+      $('result').textContent = `«${c.name}» — ${price} ₡`;
+      vibrate(10);
+    });
+    el.appendChild(div);
+  }
+}
+function fillRoulettePreview() {
+  const c = CASES.find(x=>x.id===S.currentCase);
+  const pool = Object.keys(c.pool);
+  const keys = [];
+  for (let i=0;i<SPIN_ITEMS;i++) keys.push(pool[Math.floor(Math.random()*pool.length)]);
+  fillRoulette(keys);
+}
+function fillRoulette(keys) {
+  const r = $('roulette');
+  r.innerHTML = '';
+  const w = ITEM_WIDTH();
+  r.style.setProperty('--item-w', w+'px');
+  for (const k of keys) {
+    const it = ALL_ITEMS[k];
+    const d = document.createElement('div');
+    d.className = `item rarity-${it.rarity}`;
+    d.style.flexBasis = w+'px';
+    d.style.minWidth = w+'px';
+    d.innerHTML = `<div class="icon">${it.icon}</div><div class="name">${it.name}</div>`;
+    r.appendChild(d);
+  }
+}
+function renderInventory() {
+  const el = $('inventory');
+  el.innerHTML = '';
+  if (!S.inventory.length) {
+    el.innerHTML = '<div style="opacity:.5;font-size:.75rem;padding:8px;grid-column:1/-1">Пусто</div>';
+  } else {
+    S.inventory.forEach((key, i) => {
+      const it = ALL_ITEMS[key];
+      const d = document.createElement('div');
+      d.className = `inv-item rarity-${it.rarity}`;
+      d.innerHTML = `<span class="sell-hint">${it.price}₡</span><span class="icon">${it.icon}</span>${it.name}`;
+      d.addEventListener('click', () => sellOne(i));
+      el.appendChild(d);
+    });
+  }
+  $('invCount').textContent = `${S.inventory.length} шт.`;
+  $('sellBtn').disabled = S.inventory.length===0 || spinning;
+}
+function renderCollection() {
+  const el = $('collection');
+  el.innerHTML = '';
+  for (const key of Object.keys(ALL_ITEMS)) {
+    const it = ALL_ITEMS[key];
+    const cnt = S.collection[key] || 0;
+    const d = document.createElement('div');
+    d.className = `collection-item rarity-${it.rarity}` + (cnt===0?' locked':'');
+    d.innerHTML = `${cnt>0?`<span class="count">×${cnt}</span>`:''}<span class="icon">${it.icon}</span>${it.name}`;
+    el.appendChild(d);
+  }
+  const owned = Object.keys(ALL_ITEMS).filter(k=>(S.collection[k]||0)>0).length;
+  $('colCount').textContent = `${owned}/${Object.keys(ALL_ITEMS).length}`;
+}
+function renderAchievements() {
+  const el = $('achievements');
+  el.innerHTML = '';
+  for (const a of ACHIEVEMENTS) {
+    const done = S.achievementsDone.includes(a.id);
+    const d = document.createElement('div');
+    d.style.cssText = `display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;background:${done?'rgba(75,255,111,.08)':'rgba(255,255,255,.03)'};border:1px solid ${done?'#4bff6f':'#222741'}`;
+    d.innerHTML = `<div style="font-size:1.4rem">${a.icon}</div><div style="flex:1"><div style="font-weight:600;font-size:.85rem">${a.name}</div><div style="font-size:.7rem;opacity:.65;margin-top:2px">${a.desc}</div></div><div style="font-size:.75rem;color:#4bff6f">${done?'✓':''}</div>`;
+    el.appendChild(d);
+  }
+  $('achCount').textContent = `${S.achievementsDone.length}/${ACHIEVEMENTS.length}`;
+}
+function renderLeaderboard() {
+  const el = $('leaderboardList');
+  el.innerHTML = '';
+  const me = S.playerName || 'Игрок';
+  if (!S.leaderboard.length) {
+    el.innerHTML = '<div style="opacity:.5;font-size:.8rem;padding:8px">Открой первый кейс!</div>';
+    return;
+  }
+  S.leaderboard.forEach((p, i) => {
+    const d = document.createElement('div');
+    d.className = 'lb-row' + (p.name===me?' me':'');
+    const rank = i===0?'🥇':i===1?'🥈':i===2?'🥉':`#${i+1}`;
+    d.innerHTML = `<div class="lb-rank">${rank}</div><div class="lb-name">${p.name}${p.name===me?' <span style="font-size:.65rem;opacity:.6">(ты)</span>':''}<div class="lb-sub">Ур.${p.level||1} · Кейсов: ${p.opened}</div></div><div class="lb-score">${p.score.toLocaleString('ru-RU')}₡</div>`;
+    el.appendChild(d);
+  });
+}
+function updateLeaderboardEntry() {
+  const name = S.playerName || 'Игрок';
+  const idx = S.leaderboard.findIndex(p=>p.name===name);
+  const entry = {name, score:S.balance, opened:S.totalOpened, level:S.level, ts:Date.now()};
+  if (idx >= 0) S.leaderboard[idx] = entry;
+  else S.leaderboard.push(entry);
+  S.leaderboard.sort((a,b)=>b.score-a.score);
+  S.leaderboard = S.leaderboard.slice(0,50);
+  save();
+  renderLeaderboard();
+}
+function renderCraft() {
+  const el = $('craftGrid');
+  el.innerHTML = '';
+  craftSlots.forEach((invIdx, i) => {
+    const d = document.createElement('div');
+    d.style.cssText = 'width:70px;height:70px;border-radius:10px;border:2px dashed #2a2f4a;display:flex;align-items:center;justify-content:center;flex-direction:column;font-size:.55rem;text-align:center;padding:4px;cursor:pointer;line-height:1.1;';
+    if (invIdx !== null && S.inventory[invIdx] !== undefined) {
+      const it = ALL_ITEMS[S.inventory[invIdx]];
+      d.className = `rarity-${it.rarity}`;
+      d.style.borderStyle = 'solid';
+      d.innerHTML = `<span style="font-size:1.3rem">${it.icon}</span>${it.name}`;
+    } else {
+      d.textContent = 'пусто';
+    }
+    d.addEventListener('click', () => {
+      if (spinning) return;
+      const used = new Set(craftSlots.filter((x,j)=>j!==i && x!==null));
+      const avail = S.inventory.map((k,j)=>({k,j})).filter(o=>!used.has(o.j));
+      if (!avail.length) { toast('Нет предметов'); return; }
+      if (craftSlots[i] !== null) {
+        const cur = craftSlots[i];
+        const pos = avail.findIndex(o=>o.j===cur);
+        craftSlots[i] = avail[(pos+1)%avail.length].j;
+      } else craftSlots[i] = avail[0].j;
+      renderCraft();
+      vibrate(5);
+    });
+    el.appendChild(d);
+    if (i<2) {
+      const sep = document.createElement('div');
+      sep.style.cssText = 'font-size:1.2rem;opacity:.6';
+      sep.textContent = '+';
+      el.appendChild(sep);
+    }
+  });
+  const arr = document.createElement('div');
+  arr.style.cssText = 'font-size:1.2rem;opacity:.6';
+  arr.textContent = '➡';
+  el.appendChild(arr);
+  const res = document.createElement('div');
+  const can = canCraft();
+  res.style.cssText = `width:70px;height:70px;border-radius:10px;border:2px solid ${can?'#ffd700':'#2a2f4a'};display:flex;align-items:center;justify-content:center;flex-direction:column;font-size:.55rem;text-align:center;padding:4px;line-height:1.1;`;
+  if (can) {
+    const nr = nextRarity();
+    res.className = `rarity-${nr}`;
+    res.innerHTML = `<span style="font-size:1.3rem">❓</span>${RARITY_LABEL[nr]}`;
+  } else res.innerHTML = `<span style="font-size:1.3rem">❓</span>результат`;
+  el.appendChild(res);
+  $('craftBtn').disabled = !can;
+}
+function canCraft() {
+  if (craftSlots.some(x=>x===null)) return false;
+  const rs = craftSlots.map(i=>ALL_ITEMS[S.inventory[i]].rarity);
+  return rs.every(r=>r===rs[0]) && RARITY_ORDER.indexOf(rs[0]) < RARITY_ORDER.length-1;
+}
+function nextRarity() {
+  if (craftSlots.some(x=>x===null)) return null;
+  const r = ALL_ITEMS[S.inventory[craftSlots[0]]].rarity;
+  return RARITY_ORDER[RARITY_ORDER.indexOf(r)+1];
+}
+function renderUpgrade() {
+  const src = $('upgradeSource'), tgt = $('upgradeTarget'), pct = $('upgradePct'), btn = $('upgradeBtn');
+  if (upgradeSrcIdx !== null && S.inventory[upgradeSrcIdx] !== undefined) {
+    const it = ALL_ITEMS[S.inventory[upgradeSrcIdx]];
+    src.className = `upgrade-slot filled rarity-${it.rarity}`;
+    src.innerHTML = `<span style="font-size:1.6rem">${it.icon}</span>${it.name}`;
+    const ch = UPGRADE_CHANCE[it.rarity] || 0;
+    if (ch > 0) {
+      pct.textContent = ch + '%';
+      const nr = RARITY_ORDER[RARITY_ORDER.indexOf(it.rarity)+1];
+      tgt.className = `upgrade-slot filled rarity-${nr}`;
+      tgt.innerHTML = `<span style="font-size:1.6rem">❓</span>${RARITY_LABEL[nr]}`;
+      btn.disabled = false;
+    } else {
+      pct.textContent = '—';
+      tgt.className = 'upgrade-slot';
+      tgt.textContent = 'Максимум';
+      btn.disabled = true;
+    }
+  } else {
+    src.className = 'upgrade-slot'; src.textContent = 'Кликни — выбрать';
+    tgt.className = 'upgrade-slot'; tgt.textContent = 'Результат';
+    pct.textContent = '—';
+    btn.disabled = true;
+  }
+}
+function renderProfile() {
+  const av = AVATARS.find(a=>a.id===S.avatar) || AVATARS[0];
+  const tt = TITLES.find(t=>t.id===S.title) || TITLES[0];
+  $('profileAvatar').textContent = av.icon;
+  $('profileName').textContent = S.playerName;
+  $('profileTitle').textContent = tt.name;
+  $('playerNameInput').value = S.playerName;
+  const ag = $('avatarGrid');
+  ag.innerHTML = '';
+  AVATARS.forEach(a => {
+    const unlocked = isUnlocked(a.unlock);
+    const d = document.createElement('div');
+    d.className = 'cosmetic-item' + (S.avatar===a.id?' active':'') + (unlocked?'':' locked');
+    d.textContent = a.icon;
+    if (unlocked) d.addEventListener('click', () => { S.avatar = a.id; renderProfile(); save(); sSell(); vibrate(5); });
+    ag.appendChild(d);
+  });
+  const tg = $('titleGrid');
+  tg.innerHTML = '';
+  TITLES.forEach(t => {
+    const unlocked = isUnlocked(t.unlock);
+    const d = document.createElement('div');
+    d.className = 'cosmetic-item title-item' + (S.title===t.id?' active':'') + (unlocked?'':' locked');
+    d.textContent = t.name;
+    if (unlocked) d.addEventListener('click', () => { S.title = t.id; renderProfile(); save(); sSell(); vibrate(5); });
+    tg.appendChild(d);
+  });
+}
+function renderDaily() {
+  const ds = getDailyState();
+  const grid = $('dailyGrid'), btn = $('claimDailyBtn'), st = $('dailyStatus');
+  grid.innerHTML = '';
+  DAILY_REWARDS.forEach((r, i) => {
+    const day = i+1;
+    const d = document.createElement('div');
+    let cls = 'daily-day';
+    if (day <= ds.claimedDay) cls += ' claimed';
+    else if (day === ds.claimedDay+1 && !ds.claimed) cls += ' today';
+    else if (day > ds.claimedDay+1) cls += ' locked';
+    d.className = cls;
+    d.innerHTML = `${day<=ds.claimedDay?'<span class="d-check">✓</span>':''}<div class="d-label">Д${day}</div><div class="d-icon">${r.icon}</div><div class="d-reward">${r.label}</div>`;
+    grid.appendChild(d);
+  });
+  if (ds.claimed) { st.textContent=`Серия: ${ds.streak}д`; btn.disabled=true; btn.textContent='✅ Забрано'; }
+  else if (ds.claimedDay>=7) { st.textContent='Пройдено'; btn.disabled=true; btn.textContent='Готово'; }
+  else { st.textContent=`Серия: ${ds.streak} · Д${ds.claimedDay+1}`; btn.disabled=false; btn.textContent=`🎁 Забрать (Д${ds.claimedDay+1})`; }
+}
+function getDailyState() {
+  const today = todayStr(), last = S.daily.lastClaim;
+  const claimed = last===today;
+  let streak = S.daily.streak||0, cd = S.daily.claimedDay||0;
+  if (last && last!==today && last!==yesterdayStr()) { streak=0; cd=0; }
+  if (cd>=7 && last!==yesterdayStr() && last!==today) { streak=0; cd=0; }
+  return {today,last,claimed,streak,claimedDay:cd};
+}
+function renderQuests() {
+  const q = ensureQuests();
+  const el = $('questList');
+  el.innerHTML = '';
+  for (const id of q.list) {
+    const tpl = QUEST_TEMPLATES.find(t=>t.id===id);
+    if (!tpl) continue;
+    const prog = q.progress[id]||0;
+    const done = prog >= tpl.target;
+    const claimed = q.claimed.includes(id);
+    const d = document.createElement('div');
+    d.className = 'quest' + (claimed?' done':'');
+    d.innerHTML = `<div class="q-name">${tpl.name}</div><div class="q-progress"><div class="q-progress-bar" style="width:${Math.min(100,(prog/tpl.target)*100)}%"></div></div><div class="q-meta"><span>${prog}/${tpl.target}</span><span class="q-reward">+${tpl.reward}₡</span></div>`;
+    if (done && !claimed) {
+      const b = document.createElement('button');
+      b.className = 'btn-sell';
+      b.style.cssText = 'margin-top:8px;padding:10px 16px;font-size:.8rem;width:100%';
+      b.textContent = '🎁 Забрать';
+      b.addEventListener('click', () => claimQuest(id));
+      d.appendChild(b);
+    } else if (claimed) {
+      const l = document.createElement('div');
+      l.style.cssText = 'margin-top:6px;font-size:.75rem;color:#4bff6f';
+      l.textContent = '✓ Получено';
+      d.appendChild(l);
+    }
+    el.appendChild(d);
+  }
+  $('questCount').textContent = `${q.claimed.length}/${q.list.length}`;
+}
+function renderShop() {
+  const filters = $('shopFilters');
+  filters.innerHTML = '';
+  ['all',...RARITY_ORDER].forEach(f => {
+    const b = document.createElement('button');
+    b.className = 'filter-btn' + (shopFilter===f?' active':'');
+    b.textContent = f==='all'?'Все':RARITY_LABEL[f];
+    b.addEventListener('click', () => { shopFilter=f; renderShop(); });
+    filters.appendChild(b);
+  });
+  const grid = $('shopGrid');
+  grid.innerHTML = '';
+  Object.keys(ALL_ITEMS).filter(k=>shopFilter==='all'||ALL_ITEMS[k].rarity===shopFilter).forEach(key => {
+    const it = ALL_ITEMS[key];
+    const price = Math.round(it.price*1.8);
+    const d = document.createElement('div');
+    d.className = `shop-item rarity-${it.rarity}`;
+    d.innerHTML = `<span class="icon">${it.icon}</span>${it.name}<div class="buy-price">${price}₡</div>`;
+    d.addEventListener('click', () => buyItem(key, price));
+    grid.appendChild(d);
+  });
+}
+function renderWheel() {
+  const wheel = $('wheel');
+  const n = WHEEL_SEGMENTS.length;
+  const angleStep = 360/n;
+  wheel.querySelectorAll('.wheel-seg').forEach(e=>e.remove());
+  WHEEL_SEGMENTS.forEach((seg, i) => {
+    const d = document.createElement('div');
+    d.className = 'wheel-seg';
+    d.style.background = seg.color;
+    const a1 = (i*angleStep - 90)*Math.PI/180;
+    const a2 = ((i+1)*angleStep - 90)*Math.PI/180;
+    d.style.clipPath = `polygon(50% 50%, ${50+50*Math.cos(a1)}% ${50+50*Math.sin(a1)}%, ${50+50*Math.cos(a2)}% ${50+50*Math.sin(a2)}%)`;
+    wheel.insertBefore(d, wheel.firstChild);
+  });
+  const legend = $('wheelLegend');
+  legend.innerHTML = '';
+  WHEEL_SEGMENTS.forEach(s => {
+    const d = document.createElement('div');
+    d.innerHTML = `<span class="dot" style="background:${s.color}"></span>${s.label}`;
+    legend.appendChild(d);
+  });
+  const btn = $('spinWheelBtn');
+  if (S.wheelLastSpin === todayStr()) { btn.disabled=true; btn.textContent='✅ Сегодня крутил'; }
+  else { btn.disabled=false; btn.textContent='🎡 Крутить!'; }
+}
+function updateButtons() {
+  const c = CASES.find(x=>x.id===S.currentCase);
+  const price = Math.round(c.price * (1 - S.discount/100));
+  $('balance').textContent = S.balance;
+  $('openBtn').textContent = `Открыть за ${price} ₡` + (S.upgradeMultiplier>1?' ×2':'');
+  $('openBtn').disabled = spinning || S.balance < price || S.level < c.minLevel;
+  $('openX10Btn').disabled = spinning || S.balance < price*10 || S.level < c.minLevel;
+  $('freeBtn').disabled = spinning || S.freeUsed;
+  $('freeBtn').textContent = S.freeUsed ? '🎉 Использован' : '🎉 Бесплатно';
+  $('sellBtn').disabled = S.inventory.length===0 || spinning;
+  renderXP();
+}
+function renderAll() {
+  renderCases();
+  renderInventory();
+  renderCollection();
+  renderCraft();
+  renderAchievements();
+  renderLeaderboard();
+  renderQuests();
+  renderShop();
+  renderProfile();
+  renderUpgrade();
+  renderDaily();
+  updateButtons();
+}
+
+// ==================== РУЛЕТКА ====================
+function spin(winnerKey, onDone) {
+  const c = CASES.find(x=>x.id===S.currentCase);
+  const winIdx = SPIN_ITEMS - 6;
+  const keys = [];
+  for (let i=0;i<SPIN_ITEMS;i++) keys.push(i===winIdx?winnerKey:pickWeighted(c.pool));
+  fillRoulette(keys);
+
+  const w = ITEM_WIDTH();
+  const r = $('roulette');
+  r.style.transition = 'none';
+  r.style.transform = 'translateX(0)';
+  void r.offsetWidth;
+
+  const cw = r.parentElement.clientWidth;
+  const target = cw/2 - (winIdx*w + w/2) + (Math.random()-0.5)*(w*0.6);
+
+  let tick = 0;
+  const ti = setInterval(() => { if (tick++ > 40) { clearInterval(ti); return; } sTick(); }, 100);
+
+  requestAnimationFrame(() => {
+    r.style.transition = 'transform 5s cubic-bezier(0.12, 0.85, 0.15, 1)';
+    r.style.transform = `translateX(${target}px)`;
+  });
+
+  setTimeout(() => { clearInterval(ti); onDone(); }, 5100);
+}
+
+function giveItem(key) {
+  S.inventory.push(key);
+  S.collection[key] = (S.collection[key]||0)+1;
+  S.totalOpened++;
+  const it = ALL_ITEMS[key];
+  S.rarityFound[it.rarity] = (S.rarityFound[it.rarity]||0)+1;
+  questProgress('open', 1);
+  if (it.rarity==='rare') questProgress('rare', 1);
+  if (it.rarity==='epic') questProgress('epic', 1);
+  addXP(10);
+}
+
+function consumeMultiplier() {
+  if (S.upgradeMultiplier > 1) {
+    S.upgradeMultiplier = 1;
+    toast('×2 израсходован');
+  }
+}
+
+function openCase(isFree) {
+  if (spinning) return;
+  const c = CASES.find(x=>x.id===S.currentCase);
+  const price = Math.round(c.price * (1 - S.discount/100));
+  if (S.level < c.minLevel) { toast(`Нужен ${c.minLevel} ур.`); return; }
+  if (!isFree && S.balance < price) { toast('Не хватает денег'); return; }
+  if (isFree && S.freeUsed) return;
+
+  spinning = true;
+  if (isFree) S.freeUsed = true; else S.balance -= price;
+  updateButtons();
+  sOpen();
+  vibrate(15);
+  $('result').textContent = 'Крутим... 🎰';
+  $('fastResults').innerHTML = '';
+
+  const winnerKey = pickWeighted(c.pool);
+  spin(winnerKey, () => {
+    spinning = false;
+    giveItem(winnerKey);
+    consumeMultiplier();
+    const it = ALL_ITEMS[winnerKey];
+    sWin(it.rarity);
+    if (it.rarity==='mythic') { confetti(200,['#ff3b3b','#ff6b6b','#fff','#ffd700']); vibrate([100,50,100,50,200]); }
+    else if (it.rarity==='legendary') { confetti(150,['#ffd700','#ffb400','#fff']); vibrate([100,50,150]); }
+    else if (it.rarity==='epic') { confetti(100,['#aa50ff','#c77dff','#fff']); vibrate(80); }
+    else if (it.rarity==='rare') { confetti(50,['#508cff','#7db4ff']); vibrate(40); }
+    $('result').innerHTML = `Выиграл: <span class="win rarity-${it.rarity}">${it.icon} ${it.name}</span> <small>(${RARITY_LABEL[it.rarity]}, ${it.price}₡)</small>`;
+    renderAll();
+    checkAchievements();
+    updateLeaderboardEntry();
+    save();
+  });
+}
+
+function openX10() {
+  if (spinning) return;
+  const c = CASES.find(x=>x.id===S.currentCase);
+  const price = Math.round(c.price * (1 - S.discount/100));
+  if (S.level < c.minLevel) { toast(`Нужен ${c.minLevel} ур.`); return; }
+  if (S.balance < price*10) { toast('Не хватает на ×10'); return; }
+  S.balance -= price*10;
+  sOpen();
+  vibrate(20);
+  const results = [];
+  for (let i=0;i<10;i++) {
+    const key = pickWeighted(c.pool);
+    results.push(key);
+    S.inventory.push(key);
+    S.collection[key] = (S.collection[key]||0)+1;
+    S.totalOpened++;
+    const it = ALL_ITEMS[key];
+    S.rarityFound[it.rarity] = (S.rarityFound[it.rarity]||0)+1;
+  }
+  for (let i=0;i<10;i++) {
+    questProgress('open', 1);
+    if (ALL_ITEMS[results[i]].rarity==='rare') questProgress('rare',1);
+    if (ALL_ITEMS[results[i]].rarity==='epic') questProgress('epic',1);
+  }
+  addXP(100);
+  consumeMultiplier();
+  const fr = $('fastResults');
+  fr.innerHTML = '';
+  for (const key of results) {
+    const it = ALL_ITEMS[key];
+    const d = document.createElement('div');
+    d.className = `fast-result-item rarity-${it.rarity}`;
+    d.innerHTML = `<span class="icon">${it.icon}</span>${it.name}`;
+    fr.appendChild(d);
+  }
+  const best = results.map(k=>ALL_ITEMS[k].rarity).sort((a,b)=>RARITY_ORDER.indexOf(b)-RARITY_ORDER.indexOf(a))[0];
+  if (best==='mythic') { confetti(200,['#ff3b3b','#ffd700','#fff']); vibrate([100,50,100]); }
+  else if (best==='legendary') { confetti(150,['#ffd700','#fff']); vibrate([100,50,100]); }
+  else if (best==='epic') { confetti(80,['#aa50ff','#fff']); vibrate(80); }
+  else vibrate(40);
+  $('result').innerHTML = `×10! Лучший: <span class="win rarity-${best}">${RARITY_LABEL[best]}</span>`;
+  renderAll();
+  checkAchievements();
+  updateLeaderboardEntry();
+  save();
+}
+
+function sellOne(i) {
+  if (spinning) return;
+  const key = S.inventory[i];
+  if (!key) return;
+  const it = ALL_ITEMS[key];
+  S.balance += it.price;
+  S.earnedTotal += it.price;
+  S.sellCount++;
+  S.inventory.splice(i,1);
+  craftSlots = [null,null,null];
+  upgradeSrcIdx = null;
+  questProgress('sell',1);
+  questProgress('earn',it.price);
+  sSell();
+  vibrate(10);
+  $('result').textContent = `Продано: ${it.icon} ${it.name} за ${it.price}₡`;
+  renderAll();
+  checkAchievements();
+  updateLeaderboardEntry();
+  save();
+}
+function sellAll() {
+  if (spinning || !S.inventory.length) return;
+  const sum = S.inventory.reduce((s,k)=>s+ALL_ITEMS[k].price,0);
+  S.balance += sum;
+  S.earnedTotal += sum;
+  S.sellCount += S.inventory.length;
+  questProgress('sell', S.inventory.length);
+  questProgress('earn', sum);
+  S.inventory = [];
+  craftSlots = [null,null,null];
+  upgradeSrcIdx = null;
+  sSell();
+  vibrate(20);
+  $('result').textContent = `Продано всё за ${sum}₡`;
+  renderAll();
+  checkAchievements();
+  updateLeaderboardEntry();
+  save();
+}
+function doCraft() {
+  if (!canCraft()) return;
+  const toR = nextRarity();
+  const idxs = [...craftSlots].sort((a,b)=>b-a);
+  idxs.forEach(i=>S.inventory.splice(i,1));
+  const cands = Object.keys(ALL_ITEMS).filter(k=>ALL_ITEMS[k].rarity===toR);
+  const resultKey = cands[Math.floor(Math.random()*cands.length)];
+  const it = ALL_ITEMS[resultKey];
+  S.inventory.push(resultKey);
+  S.collection[resultKey] = (S.collection[resultKey]||0)+1;
+  S.crafted++;
+  questProgress('craft',1);
+  craftSlots = [null,null,null];
+  sPromo();
+  vibrate([50,30,100]);
+  if (toR==='mythic') confetti(200,['#ff3b3b','#fff','#ffd700']);
+  else if (toR==='legendary') confetti(150,['#ffd700','#fff']);
+  else if (toR==='epic') confetti(80,['#aa50ff','#fff']);
+  $('result').innerHTML = `Скрафчено: <span class="win rarity-${it.rarity}">${it.icon} ${it.name}</span>`;
+  toast(`🔧 ${it.icon} ${it.name}!`);
+  renderAll();
+  checkAchievements();
+  updateLeaderboardEntry();
+  save();
+}
+function doUpgrade() {
+  if (upgradeSrcIdx === null || S.inventory[upgradeSrcIdx] === undefined) return;
+  const key = S.inventory[upgradeSrcIdx];
+  const it = ALL_ITEMS[key];
+  const chance = UPGRADE_CHANCE[it.rarity];
+  if (!chance) return;
+  const success = Math.random()*100 < chance;
+  S.inventory.splice(upgradeSrcIdx, 1);
+  if (success) {
+    const nr = RARITY_ORDER[RARITY_ORDER.indexOf(it.rarity)+1];
+    const cands = Object.keys(ALL_ITEMS).filter(k=>ALL_ITEMS[k].rarity===nr);
+    const rk = cands[Math.floor(Math.random()*cands.length)];
+    const rit = ALL_ITEMS[rk];
+    S.inventory.push(rk);
+    S.collection[rk] = (S.collection[rk]||0)+1;
+    S.upgradesSuccess++;
+    questProgress('upgrade',1);
+    sWin(rit.rarity);
+    confetti(120,['#4bff6f','#ffd700','#fff']);
+    vibrate([50,30,100]);
+    $('upgradeMsg').innerHTML = `✅ Успех! <b class="rarity-${rit.rarity}">${rit.icon} ${rit.name}</b>`;
+  } else {
+    sLose();
+    vibrate([200,100,200]);
+    $('upgradeMsg').innerHTML = `💀 Неудача! <b>${it.icon} ${it.name}</b> сгорел`;
+    toast('💀 Апгрейд не удался');
+  }
+  upgradeSrcIdx = null;
+  renderAll();
+  checkAchievements();
+  updateLeaderboardEntry();
+  save();
+}
+function claimQuest(id) {
+  const q = ensureQuests();
+  if (q.claimed.includes(id)) return;
+  const tpl = QUEST_TEMPLATES.find(t=>t.id===id);
+  if (!tpl) return;
+  S.balance += tpl.reward;
+  q.claimed.push(id);
+  sPromo();
+  confetti(60,['#ffd700','#4bff6f']);
+  vibrate(30);
+  toast(`📜 +${tpl.reward}₡!`);
+  renderAll();
+  checkAchievements();
+  updateLeaderboardEntry();
+  save();
+}
+function claimDaily() {
+  const ds = getDailyState();
+  if (ds.claimed || ds.claimedDay >= 7) return;
+  const day = ds.claimedDay+1;
+  const r = DAILY_REWARDS[day-1];
+  if (r.type==='balance') { S.balance += r.value; toast(`🎁 +${r.value}₡`); }
+  else if (r.type==='item') { S.inventory.push(r.value); S.collection[r.value]=(S.collection[r.value]||0)+1; toast(`🎁 ${ALL_ITEMS[r.value].name}!`); }
+  else if (r.type==='case') { S.currentCase = r.value; toast(`🎁 Кейс!`); }
+  S.daily.lastClaim = ds.today;
+  S.daily.streak = ds.streak+1;
+  S.daily.claimedDay = day;
+  sPromo();
+  confetti(80,['#4bff6f','#fff','#ffd700']);
+  vibrate([50,30,100]);
+  renderAll();
+  checkAchievements();
+  updateLeaderboardEntry();
+  save();
+}
+function spinWheel() {
+  if (S.wheelLastSpin === todayStr()) return;
+  const btn = $('spinWheelBtn');
+  btn.disabled = true;
+  const n = WHEEL_SEGMENTS.length;
+  const idx = Math.floor(Math.random()*n);
+  const step = 360/n;
+  const angle = 360*5 - (idx*step + step/2);
+  const wheel = $('wheel');
+  wheel.style.transform = `rotate(${angle}deg)`;
+  vibrate([30,50,30,50,100]);
+  setTimeout(() => {
+    const seg = WHEEL_SEGMENTS[idx];
+    if (seg.type==='balance') { S.balance += seg.value; toast(`🎡 +${seg.value}₡`); }
+    else if (seg.type==='multiplier') { S.upgradeMultiplier = seg.value; toast(`🎡 ×${seg.value}!`); }
+    else if (seg.type==='case') { S.currentCase = seg.value; toast('🎡 Бесплатный кейс!'); }
+    else if (seg.type==='discount') { S.discount = seg.value; S.discountExpires = Date.now()+3600000; toast(`🎡 Скидка ${seg.value}%!`); }
+    S.wheelLastSpin = todayStr();
+    $('wheelMsg').textContent = `Выпало: ${seg.label}`;
+    sWin('legendary');
+    confetti(100,[seg.color,'#fff','#ffd700']);
+    renderAll();
+    updateLeaderboardEntry();
+    save();
+  }, 4200);
+}
+async function buyItem(key, price) {
+  if (S.balance < price) { toast('Не хватает денег'); return; }
+  const ok = await showModal('Покупка', `Купить ${ALL_ITEMS[key].name} за ${price}₡?`, 'Купить', 'Отмена');
+  if (!ok) return;
+  S.balance -= price;
+  S.inventory.push(key);
+  S.collection[key] = (S.collection[key]||0)+1;
+  sSell();
+  vibrate(15);
+  toast(`🏪 Куплен ${ALL_ITEMS[key].name}`);
+  renderAll();
+  updateLeaderboardEntry();
+  save();
+}
+function activatePromo() {
+  const input = $('promoInput'), msg = $('promoMsg');
+  const code = input.value.trim().toUpperCase();
+  if (!code) { msg.style.color='#ff6b6b'; msg.textContent='❌ Введи код'; return; }
+  const promo = PROMO_CODES[code];
+  if (!promo) { msg.style.color='#ff6b6b'; msg.textContent='❌ Неверный промокод'; return; }
+  if (S.usedPromos.includes(code)) { msg.style.color='#ff6b6b'; msg.textContent='⚠️ Уже активирован'; return; }
+  if (promo.type==='balance') { S.balance += promo.value; msg.style.color='#4bff6f'; msg.textContent=`✅ +${promo.value}₡`; }
+  else if (promo.type==='item') { S.inventory.push(promo.value); S.collection[promo.value]=(S.collection[promo.value]||0)+1; msg.style.color='#4bff6f'; msg.textContent=`✅ ${ALL_ITEMS[promo.value].name}!`; }
+  S.usedPromos.push(code);
+  sPromo();
+  confetti(80,['#aa50ff','#fff','#ffd700']);
+  vibrate([50,30,100]);
+  input.value = '';
+  renderAll();
+  checkAchievements();
+  updateLeaderboardEntry();
+  save();
+}
+function checkAchievements() {
+  let newOne = false;
+  for (const a of ACHIEVEMENTS) {
+    if (S.achievementsDone.includes(a.id)) continue;
+    if (a.check(S)) {
+      S.achievementsDone.push(a.id);
+      toast(`🏅 ${a.name}`);
+      sWin('epic');
+      confetti(60,['#4bff6f','#fff','#ffd700']);
+      newOne = true;
+    }
+  }
+  if (newOne) { renderAchievements(); save(); }
+}
+function savePlayerName() {
+  const val = ($('playerNameInput').value || '').trim() || 'Игрок';
+  S.leaderboard = S.leaderboard.filter(p=>p.name !== S.playerName);
+  S.playerName = val;
+  updateLeaderboardEntry();
+  toast(`👤 ${val}`);
+  renderProfile();
+  save();
+}
+async function resetGame() {
+  if (spinning) return;
+  const ok = await showModal('Сброс', 'Сбросить всё? Баланс, инвентарь, коллекция, ачивки — всё обнулится.', 'Сбросить', 'Отмена');
+  if (!ok) return;
+  const muted = S.muted, name = S.playerName;
+  const lb = S.leaderboard.filter(p=>p.name !== name);
+  S = makeDefaultState();
+  S.muted = muted;
+  S.playerName = name;
+  S.leaderboard = lb;
+  craftSlots = [null,null,null];
+  upgradeSrcIdx = null;
+  renderAll();
+  fillRoulettePreview();
+  $('result').textContent = 'Сброс! Баланс 1000 ₡.';
+  save();
+  toast('Сброшено');
+}
+
+// ==================== ТАБЫ ====================
+function switchTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  const page = $('page-' + tab);
+  if (page) {
+    page.classList.add('active');
+    page.style.display = '';
+  }
+  // Обновить содержимое
+  if (tab === 'wheel') renderWheel();
+  if (tab === 'quests') renderQuests();
+  if (tab === 'shop') renderShop();
+  if (tab === 'profile') renderProfile();
+  if (tab === 'upgrade') renderUpgrade();
+  if (tab === 'daily') renderDaily();
+  if (tab === 'leaders') renderLeaderboard();
+  if (tab === 'craft') renderCraft();
+  if (tab === 'more') page.style.display = '';
+  // Скролл наверх
+  $('content').scrollTop = 0;
+}
+
+// ==================== INIT ====================
+load();
+if (S.discountExpires && Date.now() > S.discountExpires) { S.discount = 0; S.discountExpires = 0; }
+ensureQuests();
+renderAll();
+switchTab('game');
+fillRoulettePreview();
+updateLeaderboardEntry();
+
+// Обработчики
+$('openBtn').addEventListener('click', () => openCase(false));
+$('openX10Btn').addEventListener('click', openX10);
+$('freeBtn').addEventListener('click', () => openCase(true));
+$('sellBtn').addEventListener('click', sellAll);
+$('resetBtn').addEventListener('click', resetGame);
+$('craftBtn').addEventListener('click', doCraft);
+$('promoBtn').addEventListener('click', activatePromo);
+$('promoInput').addEventListener('keydown', e => { if (e.key==='Enter') activatePromo(); });
+$('claimDailyBtn').addEventListener('click', claimDaily);
+$('saveNameBtn').addEventListener('click', savePlayerName);
+$('playerNameInput').addEventListener('keydown', e => { if (e.key==='Enter') savePlayerName(); });
+$('muteBtn').addEventListener('click', () => {
+  S.muted = !S.muted;
+  $('muteBtn').textContent = S.muted ? '🔇' : '🔊';
+  save();
+  vibrate(10);
+});
+$('muteBtn').textContent = S.muted ? '🔇' : '🔊';
+$('spinWheelBtn').addEventListener('click', spinWheel);
+$('upgradeBtn').addEventListener('click', doUpgrade);
+$('upgradeSource').addEventListener('click', () => {
+  if (!S.inventory.length) { toast('Инвентарь пуст'); return; }
+  upgradeSrcIdx = upgradeSrcIdx === null ? 0 : (upgradeSrcIdx+1) % S.inventory.length;
+  renderUpgrade();
+  vibrate(5);
+});
+document.querySelectorAll('.nav-btn').forEach(b => {
+  b.addEventListener('click', () => {
+    switchTab(b.dataset.tab);
+    vibrate(10);
+  });
+});
+window.addEventListener('resize', () => {
+  if (!spinning && currentTab === 'game') fillRoulettePreview();
+});
+// Восстанавливаем аудио-контекст после первого тапа (iOS)
+document.body.addEventListener('touchstart', function initAudio() {
+  try { if (!audioCtx) audioCtx = new (window.AudioContext||window.webkitAudioContext)(); audioCtx.resume(); } catch(e){}
+  document.body.removeEventListener('touchstart', initAudio);
+}, { passive: true });
+</script>
+</body>
+</html>
